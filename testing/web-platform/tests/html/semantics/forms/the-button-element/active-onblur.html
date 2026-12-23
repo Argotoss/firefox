@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <link rel="author" title="Joey Arhar" href="mailto:jarhar@chromium.org">
 <link rel="help" href="http://crbug.com/945854">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337380">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
@@ -14,20 +15,81 @@
 <button id=b2>button two</button>
 
 <script>
-promise_test(async () => {
+promise_test(async t => {
   b1.focus();
 
   // Hold spacebar down
   await (new test_driver.Actions()).keyDown('\uE00D').send();
-  assert_equals(document.querySelector(':active'), b1,
+  t.add_cleanup(async () => {
+    // Release spacebar
+    await (new test_driver.Actions()).keyUp('\uE00D').send();
+  });
+  assert_equals(document.querySelector('button:active'), b1,
     'Buttons should be :active while the spacebar is pressed down.');
 
   // Press tab
   await (new test_driver.Actions()).keyDown('\uE004').keyUp('\uE004').send();
   assert_equals(document.querySelector(':active'), null,
     'Buttons should not be :active after tab is used to change focus.');
+}, 'Buttons should clear :active when the user tabs away from them while holding spacebar.');
+
+promise_test(async t => {
+  const active = {};
+  for (const type of ['blur', 'focusout']) {
+    b1.addEventListener(type, () => { active[type] = b1.matches(':active'); }, { once: true });
+  }
+  b1.focus();
+
+  // Hold spacebar down
+  await (new test_driver.Actions()).keyDown('\uE00D').send();
+  t.add_cleanup(async () => {
+    // Release spacebar
+    await (new test_driver.Actions()).keyUp('\uE00D').send();
+  });
+  assert_equals(document.querySelector('button:active'), b1,
+    'Buttons should be :active while the spacebar is pressed down.');
+  b2.focus();
+  assert_false(active.blur, 'Buttons should not be :active in the blur event.');
+  assert_false(active.focusout, 'Buttons should not be :active in the focusout event.');
+}, 'Buttons should clear :active before blur events when focus is moved while holding spacebar.');
+
+promise_test(async t => {
+  b1.addEventListener('click', t.unreached_func('The button should not be clicked.'),
+    { signal: t.get_signal() });
+  b1.focus();
+
+  // Hold spacebar down
+  await (new test_driver.Actions()).keyDown('\uE00D').send();
+  t.add_cleanup(async () => {
+    await (new test_driver.Actions()).keyUp('\uE00D').send();
+  });
+  b2.focus();
+  b1.focus();
+  assert_equals(document.querySelector(':active'), null,
+    'Buttons should not be :active after focus is moved away and back.');
 
   // Release spacebar
   await (new test_driver.Actions()).keyUp('\uE00D').send();
-}, 'Buttons should clear :active when the user tabs away from them while holding spacebar.');
+}, 'Buttons should not be clicked when spacebar is released after focus is moved away and back.');
+
+promise_test(async t => {
+  const button = b1;
+  button.addEventListener('click', t.unreached_func('The button should not be clicked.'),
+    { signal: t.get_signal() });
+  button.focus();
+
+  // Hold spacebar down
+  await (new test_driver.Actions()).keyDown('\uE00D').send();
+  t.add_cleanup(async () => {
+    await (new test_driver.Actions()).keyUp('\uE00D').send();
+  });
+  button.remove();
+  document.body.insertBefore(button, b2);
+  button.focus();
+  assert_equals(document.querySelector('button:active'), null,
+    'Buttons should not be :active after they are removed and inserted again.');
+
+  // Release spacebar
+  await (new test_driver.Actions()).keyUp('\uE00D').send();
+}, 'Buttons should not be clicked when spacebar is released after they are removed and inserted again.');
 </script>

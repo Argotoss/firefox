@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>:active while pressing an element with the space key</title>
+<link rel="help" href="https://html.spec.whatwg.org/#selector-active">
+<link rel="help" href="https://crbug.com/599849426">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337379">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337381">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<button>button</button>
+<input type="button" value="button">
+<input type="submit">
+<input type="reset">
+<input type="image" alt="image">
+<input type="color">
+<input type="file">
+<details><summary>summary</summary></details>
+
+<script>
+const spaceKey = "\uE00D";
+const button = document.querySelector("button");
+
+function pressSpaceKey(t) {
+  t.add_cleanup(releaseSpaceKey);
+  return new test_driver.Actions().keyDown(spaceKey).send();
+}
+
+function releaseSpaceKey() {
+  return new test_driver.Actions().keyUp(spaceKey).send();
+}
+
+// Don't open pickers.
+document.addEventListener("click", e => e.preventDefault());
+
+for (const element of document.querySelectorAll("button, input, summary")) {
+  const name = element.type && element.localName == "input"
+    ? `<input type=${element.type}>`
+    : `<${element.localName}>`;
+
+  promise_test(async t => {
+    element.focus();
+    await pressSpaceKey(t);
+    assert_true(element.matches(":active"), "While the space key is held");
+    await releaseSpaceKey();
+    assert_false(element.matches(":active"), "After the space key is released");
+  }, `${name} should be :active while the space key is held`);
+}
+
+promise_test(async t => {
+  const active = {};
+  for (const type of ["keyup", "click"]) {
+    button.addEventListener(type, () => { active[type] = button.matches(":active"); }, { once: true });
+  }
+  button.focus();
+  await pressSpaceKey(t);
+  await releaseSpaceKey();
+  assert_true(active.keyup, "In the keyup event");
+  assert_false(active.click, "In the click event");
+}, "<button> should stop being :active after keyup and before click");
+
+promise_test(async t => {
+  button.addEventListener("keydown", e => e.preventDefault(), { once: true });
+  button.focus();
+  await pressSpaceKey(t);
+  assert_false(button.matches(":active"));
+}, "<button> should not be :active when keydown is canceled");
+
+promise_test(async t => {
+  let clicked = false;
+  button.addEventListener("keypress", e => e.preventDefault(), { once: true });
+  button.addEventListener("click", () => { clicked = true; }, { once: true });
+  button.focus();
+  await pressSpaceKey(t);
+  assert_true(button.matches(":active"), "While the space key is held");
+  await releaseSpaceKey();
+  assert_false(button.matches(":active"), "After the space key is released");
+  assert_true(clicked, "The button should be clicked");
+}, "<button> should be :active and clicked when only keypress is canceled");
+
+promise_test(async t => {
+  button.addEventListener("keyup", e => e.preventDefault(), { once: true });
+  button.focus();
+  await pressSpaceKey(t);
+  assert_true(button.matches(":active"), "While the space key is held");
+  await releaseSpaceKey();
+  assert_false(button.matches(":active"), "After the space key is released");
+}, "<button> should stop being :active at keyup even when keyup is canceled");
+
+promise_test(async t => {
+  t.add_cleanup(() => { button.disabled = false; });
+  button.addEventListener("keydown", () => { button.disabled = true; }, { once: true });
+  button.focus();
+  await pressSpaceKey(t);
+  assert_false(button.matches(":active"));
+}, "<button> should not be :active when keydown disables it");
+</script>

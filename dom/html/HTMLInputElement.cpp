@@ -3953,18 +3953,6 @@ nsresult HTMLInputElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
 
       switch (aVisitor.mEvent->mMessage) {
         case eKeyDown: {
-          // For compatibility with the other browsers, we should active this
-          // element at least when a checkbox or a radio button.
-          // TODO: Investigate which elements are activated by space key in the
-          //       other browsers.
-          if (aVisitor.mPresContext && keyEvent->IsTrusted() && !IsDisabled() &&
-              keyEvent->ShouldWorkAsSpaceKey() &&
-              (mType == FormControlType::InputCheckbox ||
-               mType == FormControlType::InputRadio)) {
-            EventStateManager::SetActiveManager(
-                aVisitor.mPresContext->EventStateManager(), this);
-          }
-
           if (keyEvent->mKeyCode == NS_VK_ESCAPE && keyEvent->IsTrusted() &&
               !keyEvent->DefaultPrevented() && !keyEvent->mIsComposing &&
               mType == FormControlType::InputSearch &&

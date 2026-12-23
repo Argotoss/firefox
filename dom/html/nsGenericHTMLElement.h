@@ -758,6 +758,12 @@ class nsGenericHTMLElement : public nsGenericHTMLElementBase {
     SetHTMLAttr(nsGkAtoms::fetchpriority, aFetchPriority);
   }
 
+  /**
+   * Clears the state set by HandleKeyboardActivation() when `this` is pressed
+   * with the space key.
+   */
+  void ClearKeyboardActiveState();
+
  private:
   /**
    * Add/remove this element to the documents name cache

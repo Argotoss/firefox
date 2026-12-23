@@ -2570,6 +2570,12 @@ bool nsFocusManager::BlurImpl(BrowsingContext* aBrowsingContextToClear,
       NotifyFocusStateChange(element, aElementToFocus, 0, false, false);
     }
 
+    // If the element is pressed with the space key, it won't get the keyup
+    // event.  Therefore, we need to cancel the activation.
+    if (auto* htmlElement = nsGenericHTMLElement::FromNode(element)) {
+      htmlElement->ClearKeyboardActiveState();
+    }
+
     if (!aRemainActive) {
       bool windowBeingLowered = !aBrowsingContextToClear &&
                                 !aAncestorBrowsingContextToFocus &&

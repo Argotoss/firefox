@@ -579,6 +579,10 @@ void nsGenericHTMLElement::UnbindFromTree(UnbindContext& aContext) {
     RegUnRegAccessKey(false);
   }
 
+  if (!aContext.IsMove()) {
+    UnsetFlags(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD);
+  }
+
   RemoveFromNameTable();
 
   if (HasContentEditableAttrTrueOrPlainTextOnly() ||
@@ -2540,8 +2544,12 @@ void nsGenericHTMLElement::HandleKeyboardActivation(
   bool shouldActivate = false;
   switch (message) {
     case eKeyDown:
-      if (keyEvent->ShouldWorkAsSpaceKey()) {
+      if (keyEvent->ShouldWorkAsSpaceKey() && !IsDisabled()) {
         SetFlags(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD);
+        if (aVisitor.mPresContext) {
+          EventStateManager::SetActiveManager(
+              aVisitor.mPresContext->EventStateManager(), this);
+        }
       }
       return;
     case eKeyPress:
@@ -2555,7 +2563,7 @@ void nsGenericHTMLElement::HandleKeyboardActivation(
       shouldActivate = keyEvent->ShouldWorkAsSpaceKey() &&
                        HasFlag(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD);
       if (shouldActivate) {
-        UnsetFlags(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD);
+        ClearKeyboardActiveState();
       }
       break;
     default:
@@ -2570,6 +2578,19 @@ void nsGenericHTMLElement::HandleKeyboardActivation(
   RefPtr<nsPresContext> presContext = aVisitor.mPresContext;
   DispatchSimulatedClick(this, aVisitor.mEvent->IsTrusted(), presContext);
   aVisitor.mEventStatus = nsEventStatus_eConsumeNoDefault;
+}
+
+void nsGenericHTMLElement::ClearKeyboardActiveState() {
+  if (!HasFlag(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD)) {
+    return;
+  }
+  UnsetFlags(HTML_ELEMENT_ACTIVE_FOR_KEYBOARD);
+  if (RefPtr<nsPresContext> presContext = GetPresContext(eForComposedDoc)) {
+    RefPtr<EventStateManager> esm = presContext->EventStateManager();
+    if (esm->GetActiveContent() == this) {
+      esm->SetContentState(nullptr, ElementState::ACTIVE);
+    }
+  }
 }
 
 nsresult nsGenericHTMLElement::DispatchSimulatedClick(
